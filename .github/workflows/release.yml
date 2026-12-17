@@ -359,6 +359,11 @@ jobs:
           \`\`\`
           Or download a binary tarball / \`.deb\` / \`.rpm\` below, or pull \`${img}:${ver}\`.
 
+          macOS Apple Silicon (Homebrew tap refreshes after this release):
+          \`\`\`bash
+          brew install davidgroves/tap/anon-zonefile
+          \`\`\`
+
           ### Platforms
           - Linux x86_64 / aarch64, macOS aarch64 (Apple Silicon)
           - Debian 13 (trixie) and Sid — \`.deb\` (amd64, arm64)
@@ -389,3 +394,12 @@ jobs:
           set -euo pipefail
           gh workflow run pages-repo.yml --ref main
           echo "Dispatched pages-repo.yml (apt/dnf indexes)."
+
+      - name: Refresh Homebrew tap
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh workflow run homebrew-tap.yml --ref main -f "tag=${TAG}"
+          echo "Dispatched homebrew-tap.yml for ${TAG}."

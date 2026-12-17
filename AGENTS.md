@@ -25,6 +25,7 @@
 | Progress | `src/progress.rs` |
 | Deb/RPM assets | `Cargo.toml` `[package.metadata.*]`, `scripts/build_packages.sh` |
 | Release CI | `.github/workflows/release.yml` |
+| Homebrew tap (macOS aarch64) | `davidgroves/homebrew-tap`; bump via `scripts/update_homebrew_formula.sh` / `.github/workflows/homebrew-tap.yml`; setup `scripts/setup_homebrew_tap.sh` |
 
 ## Out of scope
 

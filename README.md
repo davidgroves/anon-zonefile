@@ -16,6 +16,7 @@ target after a run with the same seed.
 | Method | Command / artifact |
 |--------|--------------------|
 | crates.io | `cargo install anon-zonefile --locked` (Rust 1.100+) |
+| Homebrew (Apple Silicon) | `brew install davidgroves/tap/anon-zonefile` |
 | Binary | [GitHub Releases](https://github.com/davidgroves/anon-zonefile/releases): `linux-x86_64`, `linux-aarch64`, `macos-aarch64` |
 | Container | `docker pull ghcr.io/davidgroves/anon-zonefile:latest` |
 | DEB / RPM | Releases, or the signed apt/dnf index on [GitHub Pages](https://davidgroves.github.io/anon-zonefile/) |

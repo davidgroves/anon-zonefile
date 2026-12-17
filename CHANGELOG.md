@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Homebrew tap support (`davidgroves/tap/anon-zonefile`) via `homebrew-tap.yml`
+
 ### Fixed
 
 - Release workflow now dispatches `pages-repo.yml` after `gh release create`

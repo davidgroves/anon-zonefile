@@ -33,6 +33,18 @@ short SHA).
 ./scripts/smoke_package_install.sh deb debian:trixie dist/*.deb v0.1.0
 ```
 
+## Homebrew tap
+
+```bash
+./scripts/setup_homebrew_tap.sh              # create/seed tap + HOMEBREW_TAP_TOKEN
+./scripts/setup_homebrew_tap.sh --force-secret  # rotate token
+./scripts/update_homebrew_formula.sh v0.1.0  # dry-run → tmp/homebrew-formula/
+gh workflow run homebrew-tap.yml -f tag=v0.1.0
+```
+
+Shares [`davidgroves/homebrew-tap`](https://github.com/davidgroves/homebrew-tap)
+with `dwg-dnssec-signer`. Release CI dispatches the bump after each tag.
+
 ## Cutting a release
 
 See [RELEASE.md](RELEASE.md).

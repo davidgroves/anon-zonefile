@@ -34,7 +34,7 @@ path = "src/main.rs"
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 hex = "0.4"
-hmac = "0.12"
+hmac = "0.13"
 indicatif = "0.17"
 rand = "0.9"
 sha2 = "0.10"

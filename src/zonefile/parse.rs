@@ -21,6 +21,14 @@ pub struct Record {
     pub rdata: String,
 }
 
+/// Parsed zone plus how many DNSSEC meta RRs were dropped at parse time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedZone {
+    pub records: Vec<Record>,
+    /// RRSIG / NSEC / NSEC3 / NSEC3PARAM / DNSKEY / CDS / CDNSKEY count.
+    pub dnssec_stripped: usize,
+}
+
 #[derive(Debug, Clone)]
 struct ParseState {
     origin: String,
@@ -44,7 +52,7 @@ impl ParseState {
 
 /// Parse a zonefile path. `default_origin` is used until the first `$ORIGIN`
 /// (typically the zone apex, e.g. `example.com.`).
-pub fn parse_file(path: &Path, default_origin: &str) -> Result<Vec<Record>> {
+pub fn parse_file(path: &Path, default_origin: &str) -> Result<ParsedZone> {
     let file = File::open(path).map_err(|e| Error::parse(path, format!("open failed: {e}")))?;
     let mut reader = BufReader::new(file);
     let mut state = ParseState::new(
@@ -52,17 +60,39 @@ pub fn parse_file(path: &Path, default_origin: &str) -> Result<Vec<Record>> {
         path.parent().unwrap_or(Path::new(".")).into(),
     );
     let mut out = Vec::new();
-    parse_stream(&mut reader, path, &mut state, &mut out, 0)?;
-    Ok(out)
+    let mut dnssec_stripped = 0usize;
+    parse_stream(
+        &mut reader,
+        path,
+        &mut state,
+        &mut out,
+        &mut dnssec_stripped,
+        0,
+    )?;
+    Ok(ParsedZone {
+        records: out,
+        dnssec_stripped,
+    })
 }
 
 /// Parse an in-memory zone string (for tests).
-pub fn parse_str(text: &str, default_origin: &str) -> Result<Vec<Record>> {
+pub fn parse_str(text: &str, default_origin: &str) -> Result<ParsedZone> {
     let mut reader = BufReader::new(text.as_bytes());
     let mut state = ParseState::new(default_origin, PathBuf::from("."));
     let mut out = Vec::new();
-    parse_stream(&mut reader, Path::new("<memory>"), &mut state, &mut out, 0)?;
-    Ok(out)
+    let mut dnssec_stripped = 0usize;
+    parse_stream(
+        &mut reader,
+        Path::new("<memory>"),
+        &mut state,
+        &mut out,
+        &mut dnssec_stripped,
+        0,
+    )?;
+    Ok(ParsedZone {
+        records: out,
+        dnssec_stripped,
+    })
 }
 
 fn parse_stream<R: Read>(
@@ -70,6 +100,7 @@ fn parse_stream<R: Read>(
     path: &Path,
     state: &mut ParseState,
     out: &mut Vec<Record>,
+    dnssec_stripped: &mut usize,
     depth: usize,
 ) -> Result<()> {
     let mut logical = LogicalLine::default();
@@ -82,7 +113,7 @@ fn parse_stream<R: Read>(
                 if logical.parens > 0 {
                     return Err(Error::parse(path, "unclosed parenthesis at EOF"));
                 }
-                handle_logical(path, state, &logical.text, out, depth)?;
+                handle_logical(path, state, &logical.text, out, dnssec_stripped, depth)?;
             }
             break;
         }
@@ -92,7 +123,7 @@ fn parse_stream<R: Read>(
         if logical.parens == 0 && !logical.text.is_empty() {
             let text = std::mem::take(&mut logical.text);
             logical = LogicalLine::default();
-            handle_logical(path, state, &text, out, depth)?;
+            handle_logical(path, state, &text, out, dnssec_stripped, depth)?;
         } else if logical.parens == 0 {
             logical = LogicalLine::default();
         }
@@ -170,6 +201,7 @@ fn handle_logical(
     state: &mut ParseState,
     text: &[u8],
     out: &mut Vec<Record>,
+    dnssec_stripped: &mut usize,
     depth: usize,
 ) -> Result<()> {
     let line =
@@ -179,9 +211,9 @@ fn handle_logical(
         return Ok(());
     }
     if line.starts_with('$') {
-        return directive(path, state, line, out, depth);
+        return directive(path, state, line, out, dnssec_stripped, depth);
     }
-    parse_rr(path, state, line, out)
+    parse_rr(path, state, line, out, dnssec_stripped)
 }
 
 fn directive(
@@ -189,6 +221,7 @@ fn directive(
     state: &mut ParseState,
     line: &str,
     out: &mut Vec<Record>,
+    dnssec_stripped: &mut usize,
     depth: usize,
 ) -> Result<()> {
     let parts = split_ws(line);
@@ -235,12 +268,19 @@ fn directive(
                 .parent()
                 .unwrap_or(Path::new("."))
                 .to_path_buf();
-            parse_stream(&mut reader, &include_path, state, out, depth + 1)?;
+            parse_stream(
+                &mut reader,
+                &include_path,
+                state,
+                out,
+                dnssec_stripped,
+                depth + 1,
+            )?;
             state.include_base = prev_base;
             state.origin = saved_origin;
             Ok(())
         }
-        "$GENERATE" => expand_generate(path, state, &parts[1..], out),
+        "$GENERATE" => expand_generate(path, state, &parts[1..], out, dnssec_stripped),
         _ => Err(Error::parse(path, format!("unknown directive {dir}"))),
     }
 }
@@ -250,6 +290,7 @@ fn expand_generate(
     state: &mut ParseState,
     parts: &[&str],
     out: &mut Vec<Record>,
+    dnssec_stripped: &mut usize,
 ) -> Result<()> {
     // $GENERATE start-stop[/step] lhs [ttl] [class] type rhs
     if parts.len() < 3 {
@@ -260,7 +301,7 @@ fn expand_generate(
     let mut i = start;
     while i <= stop {
         let expanded = expand_generate_template(&template, i);
-        parse_rr(path, state, &expanded, out)?;
+        parse_rr(path, state, &expanded, out, dnssec_stripped)?;
         i = i.saturating_add(step);
         if step == 0 {
             break;
@@ -354,7 +395,13 @@ fn format_generate_value(n: u32, spec: &str) -> String {
     }
 }
 
-fn parse_rr(path: &Path, state: &mut ParseState, line: &str, out: &mut Vec<Record>) -> Result<()> {
+fn parse_rr(
+    path: &Path,
+    state: &mut ParseState,
+    line: &str,
+    out: &mut Vec<Record>,
+    dnssec_stripped: &mut usize,
+) -> Result<()> {
     let tokens = split_ws(line);
     if tokens.is_empty() {
         return Ok(());
@@ -412,6 +459,7 @@ fn parse_rr(path: &Path, state: &mut ParseState, line: &str, out: &mut Vec<Recor
     state.last_ttl = Some(ttl);
 
     if is_dnssec_strip(rtype) {
+        *dnssec_stripped += 1;
         return Ok(());
     }
 
@@ -534,12 +582,13 @@ $TTL 3600
     IN NS  ns1.example.com.
 www IN A   192.0.2.1
 "#;
-        let recs = parse_str(z, "example.com.").unwrap();
-        assert_eq!(recs.len(), 3);
-        assert_eq!(recs[0].owner, "example.com.");
-        assert_eq!(recs[0].rtype_name, "SOA");
-        assert_eq!(recs[1].rtype_name, "NS");
-        assert_eq!(recs[2].owner, "www.example.com.");
+        let parsed = parse_str(z, "example.com.").unwrap();
+        assert_eq!(parsed.dnssec_stripped, 0);
+        assert_eq!(parsed.records.len(), 3);
+        assert_eq!(parsed.records[0].owner, "example.com.");
+        assert_eq!(parsed.records[0].rtype_name, "SOA");
+        assert_eq!(parsed.records[1].rtype_name, "NS");
+        assert_eq!(parsed.records[2].owner, "www.example.com.");
     }
 
     #[test]
@@ -551,9 +600,11 @@ $ORIGIN example.com.
 @ 3600 IN RRSIG A 13 2 3600 20200101000000 20190101000000 12345 example.com. sig=
 www 3600 IN A 192.0.2.1
 "#;
-        let recs = parse_str(z, "example.com.").unwrap();
-        assert_eq!(recs.len(), 2);
-        assert!(recs
+        let parsed = parse_str(z, "example.com.").unwrap();
+        assert_eq!(parsed.dnssec_stripped, 2);
+        assert_eq!(parsed.records.len(), 2);
+        assert!(parsed
+            .records
             .iter()
             .all(|r| r.rtype_name == "SOA" || r.rtype_name == "A"));
     }

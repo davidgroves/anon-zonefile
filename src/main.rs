@@ -1,6 +1,6 @@
 use anon_zonefile::cli::Cli;
 use anon_zonefile::progress::ProgressMode;
-use anon_zonefile::run_pipeline;
+use anon_zonefile::{run_pipeline, PipelineOptions};
 use anyhow::{Context, Result};
 use clap::Parser;
 use rand::RngCore;
@@ -23,14 +23,15 @@ fn main() -> Result<()> {
         }
     };
 
-    run_pipeline(
-        cli.input.as_deref(),
-        cli.output.as_deref(),
-        &cli.apex,
-        cli.output_apex.as_deref(),
-        &seed_bytes,
-        mode,
-    )
+    run_pipeline(PipelineOptions {
+        input: cli.input.as_deref(),
+        output: cli.output.as_deref(),
+        apex: &cli.apex,
+        output_apex: cli.output_apex.as_deref(),
+        seed: &seed_bytes,
+        progress_mode: mode,
+        strip_ds: cli.strip_ds,
+    })
     .map_err(anyhow::Error::from)?;
     Ok(())
 }

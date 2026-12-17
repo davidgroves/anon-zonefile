@@ -2,4 +2,4 @@
 
 mod parse;
 
-pub use parse::{parse_file, parse_str, Record};
+pub use parse::{parse_file, parse_str, ParsedZone, Record};

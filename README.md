@@ -53,7 +53,8 @@ or `--quiet` to override.
 ## What it does
 
 1. Parses RFC1035 / BIND masters (`$ORIGIN`, `$TTL`, `$INCLUDE`, `$GENERATE`)
-2. Drops RRSIG, NSEC, NSEC3, NSEC3PARAM, DNSKEY, CDS, CDNSKEY (keeps DS)
+2. Drops RRSIG, NSEC, NSEC3, NSEC3PARAM, DNSKEY, CDS, CDNSKEY; strips DS by
+   default (`--strip-ds=false` to keep them; announces when any DS is removed)
 3. Rewrites every domain name (owners + name-bearing RDATA) with same-length
    alphanumeric labels from `HMAC-SHA256(seed, …)` so shared names stay shared
 4. Rewrites A/AAAA (and APL) into documentation ranges (`198.51.100.0/24`,

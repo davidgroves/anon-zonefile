@@ -1,6 +1,6 @@
 [package]
 name = "anon-zonefile"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.100"
 description = "Strip DNSSEC and deterministically anonymise BIND-style zonefiles for signer load tests"

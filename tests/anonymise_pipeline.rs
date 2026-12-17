@@ -1,4 +1,4 @@
-use anon_zonefile::{anonymise_records, parse_file, parse_str, write_records};
+use anon_zonefile::{anonymise_records, parse_file, parse_str, strip_ds_records, write_records};
 use std::collections::HashSet;
 use std::path::PathBuf;
 
@@ -12,7 +12,7 @@ fn fixture(name: &str) -> PathBuf {
 fn seed_stability_byte_identical() {
     let path = fixture("shared_ns.zone");
     let seed = b"test-seed-stable";
-    let recs = parse_file(&path, "example.com.").unwrap();
+    let recs = parse_file(&path, "example.com.").unwrap().records;
     let a = anonymise_records(&recs, seed, "example.com.", None).unwrap();
     let b = anonymise_records(&recs, seed, "example.com.", None).unwrap();
     let mut out_a = Vec::new();
@@ -25,7 +25,7 @@ fn seed_stability_byte_identical() {
 #[test]
 fn shared_ns_maps_to_same_target() {
     let path = fixture("shared_ns.zone");
-    let recs = parse_file(&path, "example.com.").unwrap();
+    let recs = parse_file(&path, "example.com.").unwrap().records;
     let anon = anonymise_records(&recs, b"shared-ns-seed", "example.com.", None).unwrap();
     let ns_targets: HashSet<_> = anon
         .iter()
@@ -42,7 +42,9 @@ fn shared_ns_maps_to_same_target() {
 #[test]
 fn unsign_drops_dnssec_keeps_rest() {
     let path = fixture("signed.zone");
-    let recs = parse_file(&path, "example.com.").unwrap();
+    let parsed = parse_file(&path, "example.com.").unwrap();
+    assert!(parsed.dnssec_stripped > 0);
+    let recs = &parsed.records;
     assert!(recs.iter().all(|r| {
         !matches!(
             r.rtype_name.as_str(),
@@ -59,7 +61,7 @@ fn unsign_drops_dnssec_keeps_rest() {
 #[test]
 fn rr_count_preserved_after_anonymise() {
     let path = fixture("shared_ns.zone");
-    let recs = parse_file(&path, "example.com.").unwrap();
+    let recs = parse_file(&path, "example.com.").unwrap().records;
     let anon = anonymise_records(&recs, b"count-seed", "example.com.", None).unwrap();
     assert_eq!(recs.len(), anon.len());
 }
@@ -67,7 +69,7 @@ fn rr_count_preserved_after_anonymise() {
 #[test]
 fn output_apex_remap() {
     let z = "$ORIGIN example.com.\nwww IN A 192.0.2.1\n";
-    let recs = parse_str(z, "example.com.").unwrap();
+    let recs = parse_str(z, "example.com.").unwrap().records;
     let anon =
         anonymise_records(&recs, b"apex-seed", "example.com.", Some("example.test.")).unwrap();
     assert!(anon[0].owner.ends_with("example.test."));
@@ -78,7 +80,7 @@ fn output_apex_remap() {
 #[test]
 fn label_length_preserved() {
     let z = "$ORIGIN example.com.\nwww IN A 192.0.2.1\n";
-    let recs = parse_str(z, "example.com.").unwrap();
+    let recs = parse_str(z, "example.com.").unwrap().records;
     let anon = anonymise_records(&recs, b"len-seed", "example.com.", None).unwrap();
     // www.example.com. → three labels of lengths 3, 7, 3
     let owner = anon[0].owner.trim_end_matches('.');
@@ -87,4 +89,15 @@ fn label_length_preserved() {
     assert_eq!(parts[0].len(), 3);
     assert_eq!(parts[1].len(), 7);
     assert_eq!(parts[2].len(), 3);
+}
+
+#[test]
+fn strip_ds_removes_delegation_signers() {
+    let path = fixture("with_ds.zone");
+    let recs = parse_file(&path, "example.com.").unwrap().records;
+    assert_eq!(recs.iter().filter(|r| r.rtype_name == "DS").count(), 2);
+    let (kept, stripped) = strip_ds_records(recs);
+    assert_eq!(stripped, 2);
+    assert!(kept.iter().all(|r| r.rtype_name != "DS"));
+    assert!(kept.iter().any(|r| r.rtype_name == "NS"));
 }

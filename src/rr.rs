@@ -21,7 +21,7 @@ pub const TYPE_CDS: u16 = 59;
 pub const TYPE_CDNSKEY: u16 = 60;
 pub const TYPE_APL: u16 = 42;
 
-/// Types stripped during unsign.
+/// Types stripped during unsign (DS is controlled separately via `--strip-ds`).
 pub fn is_dnssec_strip(rtype: u16) -> bool {
     matches!(
         rtype,
@@ -33,6 +33,16 @@ pub fn is_dnssec_strip(rtype: u16) -> bool {
             | TYPE_CDS
             | TYPE_CDNSKEY
     )
+}
+
+/// Remove DS records. Returns `(kept, stripped_count)`.
+pub fn strip_ds_records(
+    records: Vec<crate::zonefile::Record>,
+) -> (Vec<crate::zonefile::Record>, usize) {
+    let before = records.len();
+    let kept: Vec<_> = records.into_iter().filter(|r| r.rtype != TYPE_DS).collect();
+    let stripped = before - kept.len();
+    (kept, stripped)
 }
 
 pub fn rr_type_from_str(s: &str) -> Option<u16> {

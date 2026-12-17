@@ -111,16 +111,17 @@ mkdir -p "$FORMULA_DIR"
 
 # Always regenerate so CI and local bumps stay identical.
 # license any_of: — brew audit rejects "MIT OR Apache-2.0" as a single string.
-python3 - "$FORMULA" "$URL" "$SHA256" "$VER" <<'PY'
+# Omit explicit `version` — brew audit flags it as redundant with the /vX.Y.Z/
+# path segment in GitHub Release URLs.
+python3 - "$FORMULA" "$URL" "$SHA256" <<'PY'
 import pathlib, sys
-path, url, sha256, ver = sys.argv[1:5]
+path, url, sha256 = sys.argv[1:4]
 text = f'''class AnonZonefile < Formula
   desc "Strip DNSSEC and deterministically anonymise BIND-style zonefiles"
   homepage "https://github.com/davidgroves/anon-zonefile"
   url "{url}"
   sha256 "{sha256}"
   license any_of: ["MIT", "Apache-2.0"]
-  version "{ver}"
 
   depends_on arch: :arm64
 

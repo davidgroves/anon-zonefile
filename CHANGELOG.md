@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- Initial CLI: parse BIND-style masters, strip DNSSEC, seeded anonymisation
-- Release artifacts: crates.io, GHCR, binary tarballs, DEB/RPM, Pages apt/dnf index
+- Release workflow now dispatches `pages-repo.yml` after `gh release create`
+  (`GITHUB_TOKEN` does not cascade `release` events to other workflows)
 
 [Unreleased]: https://github.com/davidgroves/anon-zonefile/compare/v0.1.0...HEAD

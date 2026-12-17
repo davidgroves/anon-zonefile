@@ -311,6 +311,11 @@ jobs:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [binaries, container, crates, packages]
     runs-on: ubuntu-latest
+    # actions: write — dispatch pages-repo.yml (GITHUB_TOKEN release events do
+    # not cascade to other workflows; workflow_dispatch is the documented escape).
+    permissions:
+      contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v7
 
@@ -374,3 +379,13 @@ jobs:
             --title "$TAG" \
             --notes "$notes" \
             "${assets[@]}"
+
+      # GITHUB_TOKEN-created releases do not fire `on: release` for other
+      # workflows (GitHub security rule). Explicit dispatch still works.
+      - name: Refresh Pages package indexes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh workflow run pages-repo.yml --ref main
+          echo "Dispatched pages-repo.yml (apt/dnf indexes)."

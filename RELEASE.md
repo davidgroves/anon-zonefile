@@ -15,8 +15,9 @@ Every push / PR runs `.github/workflows/ci.yml` (fmt, clippy, tests).
    - GHCR multi-arch image
    - DEB (trixie/sid) and RPM (el9/el10) for amd64/arm64
    - GitHub Release assets
-5. `.github/workflows/pages-repo.yml` refreshes the signed apt/dnf index on Pages
-   after the Release is published.
+5. The release job dispatches `.github/workflows/pages-repo.yml` to refresh the
+   signed apt/dnf index on Pages. (`on: release` alone is not enough: Releases
+   created with `GITHUB_TOKEN` do not trigger other workflows.)
 
 `Cargo.toml` version must equal the tag without the leading `v`.
 

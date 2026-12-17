@@ -4,6 +4,10 @@
 # Requires repo secret PKG_REPO_GPG_PRIVATE_KEY (armored private key).
 # Optional: PKG_REPO_GPG_PASSPHRASE.
 # Repo Settings → Pages → Source = GitHub Actions.
+#
+# Note: `on: release` only fires for Releases created outside Actions (or with
+# a non-GITHUB_TOKEN). Tag releases from release.yml dispatch this workflow
+# explicitly via `gh workflow run` (see github-release job).
 name: Package repository (GitHub Pages)
 
 on:

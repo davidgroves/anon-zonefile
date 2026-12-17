@@ -1,0 +1,16 @@
+.git
+.target
+target
+dist
+site
+tmp
+*.md
+!README.md
+.github
+.pre-commit-config.yaml
+AGENTS.md
+DEVELOPMENT.md
+RELEASE.md
+SECURITY.md
+CHANGELOG.md
+tests

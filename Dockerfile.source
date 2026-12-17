@@ -1,0 +1,15 @@
+# Local multi-stage build from source.
+#   docker build -f Dockerfile.source --build-arg ANON_ZONEFILE_VERSION=v0.1.0 -t anon-zonefile .
+
+FROM rust:1.100-bookworm AS build
+WORKDIR /src
+COPY . .
+ARG ANON_ZONEFILE_VERSION=
+ENV ANON_ZONEFILE_VERSION=${ANON_ZONEFILE_VERSION}
+RUN cargo build --release --locked --bin anon-zonefile
+
+FROM gcr.io/distroless/cc-debian13:nonroot
+COPY --from=build --chown=nonroot:nonroot \
+  /src/target/release/anon-zonefile /usr/local/bin/anon-zonefile
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/anon-zonefile"]

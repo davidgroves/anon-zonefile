@@ -1,0 +1,88 @@
+[package]
+name = "anon-zonefile"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+description = "Strip DNSSEC and deterministically anonymise BIND-style zonefiles for signer load tests"
+license = "MIT OR Apache-2.0"
+authors = ["dwg"]
+repository = "https://github.com/davidgroves/anon-zonefile"
+readme = "README.md"
+default-run = "anon-zonefile"
+include = [
+    "/src/**",
+    "/tests/**",
+    "/examples/**",
+    "/build.rs",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+    "/README.md",
+    "/DEVELOPMENT.md",
+]
+
+[lib]
+name = "anon_zonefile"
+path = "src/lib.rs"
+
+[[bin]]
+name = "anon-zonefile"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+hex = "0.4"
+hmac = "0.12"
+indicatif = "0.17"
+rand = "0.9"
+sha2 = "0.10"
+thiserror = "2"
+
+[dev-dependencies]
+assert_cmd = "2"
+clap_complete = "4"
+clap_mangen = "0.2"
+tempfile = "3"
+
+[package.metadata.deb]
+name = "anon-zonefile"
+maintainer = "dwg <https://github.com/davidgroves/anon-zonefile>"
+section = "net"
+priority = "optional"
+depends = "$auto"
+extended-description = """\
+Strip DNSSEC and deterministically anonymise BIND-style zonefiles while
+preserving size, shape, and shared-name relationships for signer load tests."""
+license-file = ["LICENSE-MIT", "0"]
+copyright = "Copyright (c) dwg. MIT OR Apache-2.0."
+changelog = "target/debian/changelog"
+assets = [
+  ["target/pkg-staging/anon-zonefile", "usr/bin/", "755"],
+  ["target/pkg-assets/man/anon-zonefile.1", "usr/share/man/man1/", "644"],
+  ["target/pkg-assets/bash-completion/anon-zonefile", "usr/share/bash-completion/completions/", "644"],
+  ["target/pkg-assets/zsh-completion/_anon-zonefile", "usr/share/zsh/site-functions/", "644"],
+  ["README.md", "usr/share/doc/anon-zonefile/", "644"],
+  ["LICENSE-MIT", "usr/share/doc/anon-zonefile/", "644"],
+  ["LICENSE-APACHE", "usr/share/doc/anon-zonefile/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "anon-zonefile"
+summary = "Anonymise BIND-style DNS zonefiles"
+license = "MIT OR Apache-2.0"
+assets = [
+  { source = "target/pkg-staging/anon-zonefile", dest = "/usr/bin/anon-zonefile", mode = "755" },
+  { source = "target/pkg-assets/man/anon-zonefile.1", dest = "/usr/share/man/man1/anon-zonefile.1", mode = "644", doc = true },
+  { source = "target/pkg-assets/bash-completion/anon-zonefile", dest = "/usr/share/bash-completion/completions/anon-zonefile", mode = "644" },
+  { source = "target/pkg-assets/zsh-completion/_anon-zonefile", dest = "/usr/share/zsh/site-functions/_anon-zonefile", mode = "644" },
+  { source = "README.md", dest = "/usr/share/doc/anon-zonefile/README.md", mode = "644", doc = true },
+  { source = "LICENSE-MIT", dest = "/usr/share/doc/anon-zonefile/LICENSE-MIT", mode = "644", doc = true },
+  { source = "LICENSE-APACHE", dest = "/usr/share/doc/anon-zonefile/LICENSE-APACHE", mode = "644", doc = true },
+]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
